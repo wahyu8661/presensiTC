@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'wahyu8661@guru.smp.belajar.id';
+    }
+
+    function isEventOwnerFromDb(eventId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.ownerId == request.auth.uid;
+    }
+
+    function isPublicEventFromDb(eventId) {
+      return exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.isPublicBoard == true;
+    }
+
+    function isActiveEventFromDb(eventId) {
+      return exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.status == 'active';
+    }
+
+    // === Validation Blueprints (synchronized verbatim with firebase-blueprint.json) ===
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'title', 'organization', 'date', 'timeLabel', 'location',
+          'description', 'ownerId', 'isPublicBoard', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'organization', 'date', 'timeLabel', 'location',
+          'description', 'ownerId', 'isPublicBoard', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.timeLabel is string && data.timeLabel.size() <= 40 &&
+        data.location is string && data.location.size() <= 160 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.isPublicBoard is bool &&
+        data.status is string && data.status in ['active', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll([
+          'eventId', 'ownerId', 'code', 'name', 'group', 'roleLabel',
+          'orderNumber', 'status', 'checkedInAt', 'checkedInBy',
+          'checkedInMethod', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'ownerId', 'code', 'name', 'group', 'roleLabel',
+          'orderNumber', 'status', 'checkedInAt', 'checkedInBy',
+          'checkedInMethod', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128 && data.eventId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 64 && data.code.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.group is string && data.group.size() <= 80 &&
+        data.roleLabel is string && data.roleLabel.size() <= 40 &&
+        data.orderNumber is number && data.orderNumber >= 0 && data.orderNumber <= 100000 &&
+        data.status is string && data.status in ['present', 'absent'] &&
+        (data.checkedInAt == null || data.checkedInAt is timestamp) &&
+        (data.checkedInBy == null || (data.checkedInBy is string && data.checkedInBy.size() <= 128 && data.checkedInBy.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        data.checkedInMethod is string && data.checkedInMethod in ['qr', 'manual', 'none'] &&
+        data.note is string && data.note.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCardConfig(data) {
+      return data.keys().hasAll([
+          'eventId', 'ownerId', 'template', 'orientation', 'headerTitle',
+          'eventSubtitle', 'footerNote', 'primaryColor', 'accentColor',
+          'showGroup', 'showCode', 'showDate', 'showLocation',
+          'showOrderNumber', 'showRoleLabel', 'showSignatureLine',
+          'defaultRoleLabel', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'ownerId', 'template', 'orientation', 'headerTitle',
+          'eventSubtitle', 'footerNote', 'primaryColor', 'accentColor',
+          'showGroup', 'showCode', 'showDate', 'showLocation',
+          'showOrderNumber', 'showRoleLabel', 'showSignatureLine',
+          'defaultRoleLabel', 'updatedAt'
+        ]) &&
+        data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128 && data.eventId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.template is string && data.template in ['classic', 'minimal', 'formal', 'geometric'] &&
+        data.orientation is string && data.orientation in ['portrait', 'landscape'] &&
+        data.headerTitle is string && data.headerTitle.size() <= 80 &&
+        data.eventSubtitle is string && data.eventSubtitle.size() <= 100 &&
+        data.footerNote is string && data.footerNote.size() <= 100 &&
+        data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.accentColor is string && data.accentColor.size() == 7 && data.accentColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.showGroup is bool &&
+        data.showCode is bool &&
+        data.showDate is bool &&
+        data.showLocation is bool &&
+        data.showOrderNumber is bool &&
+        data.showRoleLabel is bool &&
+        data.showSignatureLine is bool &&
+        data.defaultRoleLabel is string && data.defaultRoleLabel.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    // === Collection: /events/{eventId} ===
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (
+        existing().isPublicBoard == true ||
+        (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()))
+      );
+
+      allow list: if existing().isPublicBoard == true || (
+        isVerified() && (existing().ownerId == request.auth.uid || isAdmin())
+      );
+
+      allow create: if isVerified() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'organization', 'date', 'timeLabel',
+                'location', 'description', 'isPublicBoard', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          )
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(eventId) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      // === Subcollection: /events/{eventId}/participants/{participantId} ===
+      match /participants/{participantId} {
+        allow get: if isValidId(eventId) && isValidId(participantId) && (
+          isPublicEventFromDb(eventId) ||
+          (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()))
+        );
+
+        allow list: if isPublicEventFromDb(eventId) ||
+          (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()));
+
+        allow create: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          isValidParticipant(incoming()) &&
+          incoming().eventId == eventId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            (incoming().status == 'absent' && incoming().checkedInAt == null && incoming().checkedInBy == null && incoming().checkedInMethod == 'none') ||
+            (incoming().status == 'present' && incoming().checkedInAt == request.time && incoming().checkedInBy == request.auth.uid && incoming().checkedInMethod in ['qr', 'manual'])
+          ) &&
+          (
+            (incoming().ownerId == request.auth.uid && isEventOwnerFromDb(eventId) && isActiveEventFromDb(eventId)) ||
+            isAdmin()
+          );
+
+        allow update: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          isValidParticipant(incoming()) &&
+          incoming().eventId == existing().eventId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              isEventOwnerFromDb(eventId) &&
+              isActiveEventFromDb(eventId) &&
+              (
+                (
+                  incoming().status == 'present' &&
+                  incoming().checkedInAt == request.time &&
+                  incoming().checkedInBy == request.auth.uid &&
+                  incoming().checkedInMethod in ['qr', 'manual'] &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'status', 'checkedInAt', 'checkedInBy', 'checkedInMethod', 'updatedAt'
+                  ])
+                ) ||
+                (
+                  incoming().status == 'absent' &&
+                  incoming().checkedInAt == null &&
+                  incoming().checkedInBy == null &&
+                  incoming().checkedInMethod == 'none' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'status', 'checkedInAt', 'checkedInBy', 'checkedInMethod', 'updatedAt'
+                  ])
+                ) ||
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'code', 'name', 'group', 'roleLabel', 'orderNumber', 'note', 'updatedAt'
+                ])
+              )
+            )
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(participantId) &&
+          (isAdmin() || (existing().ownerId == request.auth.uid && isEventOwnerFromDb(eventId)));
+      }
+
+      // === Subcollection: /events/{eventId}/settings/{settingId} ===
+      match /settings/{settingId} {
+        allow get: if isValidId(eventId) && isValidId(settingId) && (
+          isPublicEventFromDb(eventId) ||
+          (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()))
+        );
+
+        allow list: if isPublicEventFromDb(eventId) ||
+          (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()));
+
+        allow create: if isVerified() &&
+          isValidId(eventId) &&
+          settingId == 'card' &&
+          isValidCardConfig(incoming()) &&
+          incoming().eventId == eventId &&
+          incoming().updatedAt == request.time &&
+          (
+            (incoming().ownerId == request.auth.uid && isEventOwnerFromDb(eventId)) ||
+            isAdmin()
+          );
+
+        allow update: if isVerified() &&
+          isValidId(eventId) &&
+          settingId == 'card' &&
+          isValidCardConfig(incoming()) &&
+          incoming().eventId == existing().eventId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              isEventOwnerFromDb(eventId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'template', 'orientation', 'headerTitle', 'eventSubtitle',
+                'footerNote', 'primaryColor', 'accentColor',
+                'showGroup', 'showCode', 'showDate', 'showLocation',
+                'showOrderNumber', 'showRoleLabel', 'showSignatureLine',
+                'defaultRoleLabel', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(eventId) &&
+          isValidId(settingId) &&
+          (isAdmin() || (existing().ownerId == request.auth.uid && isEventOwnerFromDb(eventId)));
+      }
+    }
+  }
+}

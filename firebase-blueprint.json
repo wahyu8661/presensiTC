@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "Event": {
+      "title": "Event",
+      "description": "Acara atau kegiatan sekolah yang memiliki sesi presensi QR code.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama acara atau kegiatan."
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama sekolah, panitia, atau instansi penyelenggara."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Tanggal pelaksanaan acara dalam format YYYY-MM-DD."
+        },
+        "timeLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Label jam pelaksanaan acara."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Lokasi atau ruangan acara."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Deskripsi singkat atau catatan acara."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID Firebase milik penyelenggara acara."
+        },
+        "isPublicBoard": {
+          "type": "boolean",
+          "description": "Menentukan apakah papan monitoring kehadiran boleh dilihat secara publik (read-only, tanpa PII)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "description": "Status acara."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server."
+        }
+      },
+      "required": [
+        "title",
+        "organization",
+        "date",
+        "timeLabel",
+        "location",
+        "description",
+        "ownerId",
+        "isPublicBoard",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Data siswa atau peserta acara tanpa informasi pribadi sensitif (tanpa email/telepon/alamat).",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID acara induk."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik acara induk."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Kode unik yang dikodekan ke dalam QR code peserta."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama lengkap siswa atau peserta."
+        },
+        "group": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Kelas, rombel, unit, atau kategori peserta."
+        },
+        "roleLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Label peran pada kartu peserta (mis. SISWA, PESERTA, PANITIA)."
+        },
+        "orderNumber": {
+          "type": "number",
+          "description": "Nomor urut peserta untuk tampilan dan cetak kartu."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["present", "absent"],
+          "description": "Status kehadiran peserta."
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat peserta berhasil discan atau ditandai hadir."
+        },
+        "checkedInBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID petugas yang mencatat kehadiran."
+        },
+        "checkedInMethod": {
+          "type": "string",
+          "enum": ["qr", "manual", "none"],
+          "description": "Metode pencatatan kehadiran."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Catatan singkat opsional."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan data peserta dari server."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server."
+        }
+      },
+      "required": [
+        "eventId",
+        "ownerId",
+        "code",
+        "name",
+        "group",
+        "roleLabel",
+        "orderNumber",
+        "status",
+        "checkedInAt",
+        "checkedInBy",
+        "checkedInMethod",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CardConfig": {
+      "title": "CardConfig",
+      "description": "Konfigurasi desain kartu QR peserta yang dapat disesuaikan per acara.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID acara induk."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik acara induk."
+        },
+        "template": {
+          "type": "string",
+          "enum": ["classic", "minimal", "formal", "geometric"],
+          "description": "Pilihan tata letak template kartu."
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"],
+          "description": "Orientasi cetak kartu."
+        },
+        "headerTitle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Judul instansi/sekolah di bagian atas kartu."
+        },
+        "eventSubtitle": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Judul acara di bagian atas kartu."
+        },
+        "footerNote": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Catatan kaki pada kartu peserta."
+        },
+        "primaryColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Warna utama desain kartu dalam format hex."
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Warna aksen desain kartu dalam format hex."
+        },
+        "showGroup": {
+          "type": "boolean",
+          "description": "Tampilkan kelas atau unit."
+        },
+        "showCode": {
+          "type": "boolean",
+          "description": "Tampilkan teks kode unik QR."
+        },
+        "showDate": {
+          "type": "boolean",
+          "description": "Tampilkan tanggal acara."
+        },
+        "showLocation": {
+          "type": "boolean",
+          "description": "Tampilkan lokasi acara."
+        },
+        "showOrderNumber": {
+          "type": "boolean",
+          "description": "Tampilkan nomor urut."
+        },
+        "showRoleLabel": {
+          "type": "boolean",
+          "description": "Tampilkan label peran."
+        },
+        "showSignatureLine": {
+          "type": "boolean",
+          "description": "Tampilkan garis tanda tangan/verifikasi."
+        },
+        "defaultRoleLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Label peran default saat menambah peserta baru."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server."
+        }
+      },
+      "required": [
+        "eventId",
+        "ownerId",
+        "template",
+        "orientation",
+        "headerTitle",
+        "eventSubtitle",
+        "footerNote",
+        "primaryColor",
+        "accentColor",
+        "showGroup",
+        "showCode",
+        "showDate",
+        "showLocation",
+        "showOrderNumber",
+        "showRoleLabel",
+        "showSignatureLine",
+        "defaultRoleLabel",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": { "$ref": "Event" },
+      "description": "Koleksi dokumen acara presensi QR code."
+    },
+    "/events/{eventId}/participants/{participantId}": {
+      "schema": { "$ref": "Participant" },
+      "description": "Subkoleksi peserta/siswa dan status kehadiran real-time (tanpa PII)."
+    },
+    "/events/{eventId}/settings/{settingId}": {
+      "schema": { "$ref": "CardConfig" },
+      "description": "Subkoleksi konfigurasi desain kartu QR peserta per acara."
+    }
+  }
+}

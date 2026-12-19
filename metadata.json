@@ -1,0 +1,6 @@
+{
+  "name": "PresenScan",
+  "description": "Aplikasi presensi barcode & QR code real-time untuk sekolah dan acara dengan scanner HP, papan monitoring kehadiran langsung, ekspor laporan Excel, dan studio desain kartu peserta.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
