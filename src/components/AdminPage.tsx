@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  detectParticipantGender,
   formatTodayISO,
   generateUniqueCode,
   VALIDATION_LIMITS,
@@ -23,6 +24,7 @@ import {
 import {
   addParticipant,
   bulkAddParticipants,
+  bulkUpdateClassCategory,
   createEvent,
   deleteEventWithChildren,
   deleteParticipant,
@@ -59,7 +61,10 @@ export function AdminPage({
   );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyClass, setBusyClass] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [studentCategoryFilter, setStudentCategoryFilter] = useState<'all' | 'ikhwan' | 'akhwat'>('all');
+  const [studentClassFilter, setStudentClassFilter] = useState<string>('all');
 
   // Event modal
   const [showEventModal, setShowEventModal] = useState(false);
@@ -76,6 +81,7 @@ export function AdminPage({
   const [editingStudent, setEditingStudent] = useState<Participant | null>(null);
   const [stName, setStName] = useState('');
   const [stGroup, setStGroup] = useState('');
+  const [stCategory, setStCategory] = useState<'IKHWAN' | 'AKHWAT' | 'SISWA'>('IKHWAN');
   const [stCode, setStCode] = useState('');
   const [stNote, setStNote] = useState('');
   const [savingSt, setSavingSt] = useState(false);
@@ -158,6 +164,7 @@ export function AdminPage({
     setEditingStudent(null);
     setStName('');
     setStGroup('');
+    setStCategory('IKHWAN');
     setStCode(generateUniqueCode('ATQ', participants.length + 1));
     setStNote('');
     setShowStudentModal(true);
@@ -167,9 +174,31 @@ export function AdminPage({
     setEditingStudent(p);
     setStName(p.name);
     setStGroup(p.group);
+    const detected = detectParticipantGender(p);
+    setStCategory(detected === 'ikhwan' ? 'IKHWAN' : detected === 'akhwat' ? 'AKHWAT' : 'SISWA');
     setStCode(p.code);
     setStNote(p.note || '');
     setShowStudentModal(true);
+  };
+
+  const handleQuickSetCategory = async (p: Participant, nextCategory: 'IKHWAN' | 'AKHWAT') => {
+    setBusyId(p.id);
+    try {
+      await updateParticipantProfile(p.id, {
+        name: p.name,
+        group: p.group,
+        roleLabel: nextCategory,
+        code: p.code,
+        orderNumber: p.orderNumber,
+        note: p.note || '',
+      });
+      onDataChanged();
+      showToast(`${p.name} ditandai sebagai ${nextCategory === 'IKHWAN' ? 'Ikhwan' : 'Akhwat'}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui kategori.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleSaveStudent = async (e: React.FormEvent) => {
@@ -181,7 +210,7 @@ export function AdminPage({
         await updateParticipantProfile(editingStudent.id, {
           name: stName,
           group: stGroup,
-          roleLabel: editingStudent.roleLabel || 'SISWA',
+          roleLabel: stCategory,
           code: stCode || editingStudent.code,
           orderNumber: editingStudent.orderNumber,
           note: stNote,
@@ -193,7 +222,7 @@ export function AdminPage({
           {
             name: stName,
             group: stGroup,
-            roleLabel: 'SISWA',
+            roleLabel: stCategory,
             code: stCode,
             note: stNote,
           },
@@ -282,7 +311,78 @@ export function AdminPage({
     }
   };
 
+  const handleSetClassCategory = async (
+    rawGroup: string,
+    label: string,
+    nextCategory: 'IKHWAN' | 'AKHWAT'
+  ) => {
+    if (!activeEvent) return;
+    setBusyClass(rawGroup);
+    try {
+      await bulkUpdateClassCategory(activeEvent.id, rawGroup, nextCategory);
+      onDataChanged();
+      showToast(
+        `Seluruh siswa kelas "${label}" ditetapkan sebagai ${nextCategory === 'IKHWAN' ? 'Ikhwan' : 'Akhwat'}.`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui kategori kelas.');
+    } finally {
+      setBusyClass(null);
+    }
+  };
+
+  const classSummaries = useMemo(() => {
+    const map = new Map<
+      string,
+      { rawGroup: string; label: string; total: number; ikhwan: number; akhwat: number; present: number }
+    >();
+    participants.forEach((p) => {
+      const rawGroup = p.group || '';
+      const label = rawGroup.trim() || 'Tanpa Kelas';
+      const existing = map.get(rawGroup) || {
+        rawGroup,
+        label,
+        total: 0,
+        ikhwan: 0,
+        akhwat: 0,
+        present: 0,
+      };
+      existing.total += 1;
+      if (p.status === 'present') existing.present += 1;
+      const g = detectParticipantGender(p);
+      if (g === 'ikhwan') existing.ikhwan += 1;
+      else if (g === 'akhwat') existing.akhwat += 1;
+      map.set(rawGroup, existing);
+    });
+    return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label, 'id'));
+  }, [participants]);
+
+  const ikhwanClasses = useMemo(
+    () => classSummaries.filter((c) => c.total > 0 && c.ikhwan === c.total),
+    [classSummaries]
+  );
+  const akhwatClasses = useMemo(
+    () => classSummaries.filter((c) => c.total > 0 && c.akhwat === c.total),
+    [classSummaries]
+  );
+  const unassignedClasses = useMemo(
+    () => classSummaries.filter((c) => c.ikhwan !== c.total && c.akhwat !== c.total),
+    [classSummaries]
+  );
+
+  const filteredParticipants = useMemo(() => {
+    return participants.filter((p) => {
+      if (studentClassFilter !== 'all' && (p.group || '') !== studentClassFilter) return false;
+      if (studentCategoryFilter !== 'all' && detectParticipantGender(p) !== studentCategoryFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [participants, studentClassFilter, studentCategoryFilter]);
+
   const presentCount = participants.filter((p) => p.status === 'present').length;
+  const ikhwanCount = participants.filter((p) => detectParticipantGender(p) === 'ikhwan').length;
+  const akhwatCount = participants.filter((p) => detectParticipantGender(p) === 'akhwat').length;
 
   return (
     <div className="space-y-6">
@@ -365,7 +465,145 @@ export function AdminPage({
             </button>
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="space-y-5">
+            {/* Dedicated Class Separation Panel (Ikhwan / Akhwat per Class) */}
+            {classSummaries.length > 0 && (
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+                <div>
+                  <h2 className="font-display text-sm font-bold text-[#102380]">
+                    Pemisahan Kelas Ikhwan & Akhwat
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pilih satu tombol untuk menetapkan seluruh siswa di kelas tersebut sekaligus sebagai kelas Ikhwan atau Akhwat.
+                  </p>
+                </div>
+
+                {unassignedClasses.length > 0 && (
+                  <div className="bg-[#FBF6EA] border border-[#E9DEC0] rounded-xl p-3.5 space-y-2.5">
+                    <p className="text-xs font-bold text-[#805C19]">
+                      Belum Dipisah / Campuran ({unassignedClasses.length} kelas)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {unassignedClasses.map((cls) => (
+                        <div
+                          key={cls.rawGroup || '__empty'}
+                          className="bg-white border border-[#E9DEC0] rounded-lg px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">{cls.label}</p>
+                            <p className="text-[11px] text-slate-500 tabular-nums">
+                              {cls.total} siswa
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busyClass === cls.rawGroup}
+                              onClick={() => void handleSetClassCategory(cls.rawGroup, cls.label, 'IKHWAN')}
+                              className="px-2 py-1 text-[11px] font-bold rounded bg-[#00A1E9] hover:bg-sky-600 text-white disabled:opacity-50"
+                            >
+                              Ikhwan
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyClass === cls.rawGroup}
+                              onClick={() => void handleSetClassCategory(cls.rawGroup, cls.label, 'AKHWAT')}
+                              className="px-2 py-1 text-[11px] font-bold rounded bg-rose-500 hover:bg-rose-600 text-white disabled:opacity-50"
+                            >
+                              Akhwat
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Ikhwan Classes Column */}
+                  <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-[#102380] uppercase tracking-wide">
+                        Kelas Ikhwan ({ikhwanClasses.length})
+                      </p>
+                      <span className="font-mono text-[11px] font-semibold text-sky-800 tabular-nums">
+                        {ikhwanCount} siswa
+                      </span>
+                    </div>
+                    {ikhwanClasses.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-2">
+                        Belum ada kelas yang ditetapkan sebagai Ikhwan.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {ikhwanClasses.map((cls) => (
+                          <div
+                            key={cls.rawGroup || '__empty'}
+                            className="inline-flex items-center gap-2 bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="font-bold text-[#102380]">{cls.label}</span>
+                            <span className="text-[11px] text-slate-500 tabular-nums">
+                              ({cls.total})
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busyClass === cls.rawGroup}
+                              onClick={() => void handleSetClassCategory(cls.rawGroup, cls.label, 'AKHWAT')}
+                              title={`Pindahkan ${cls.label} ke Akhwat`}
+                              className="text-[10px] font-semibold text-rose-600 hover:underline disabled:opacity-50"
+                            >
+                              → Akhwat
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Akhwat Classes Column */}
+                  <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-rose-900 uppercase tracking-wide">
+                        Kelas Akhwat ({akhwatClasses.length})
+                      </p>
+                      <span className="font-mono text-[11px] font-semibold text-rose-800 tabular-nums">
+                        {akhwatCount} siswa
+                      </span>
+                    </div>
+                    {akhwatClasses.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-2">
+                        Belum ada kelas yang ditetapkan sebagai Akhwat.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {akhwatClasses.map((cls) => (
+                          <div
+                            key={cls.rawGroup || '__empty'}
+                            className="inline-flex items-center gap-2 bg-white border border-rose-200 rounded-lg px-2.5 py-1.5 text-xs"
+                          >
+                            <span className="font-bold text-rose-900">{cls.label}</span>
+                            <span className="text-[11px] text-slate-500 tabular-nums">
+                              ({cls.total})
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busyClass === cls.rawGroup}
+                              onClick={() => void handleSetClassCategory(cls.rawGroup, cls.label, 'IKHWAN')}
+                              title={`Pindahkan ${cls.label} ke Ikhwan`}
+                              className="text-[10px] font-semibold text-[#00A1E9] hover:underline disabled:opacity-50"
+                            >
+                              → Ikhwan
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs text-slate-500">Acara Aktif</p>
@@ -408,6 +646,61 @@ export function AdminPage({
               </div>
             </div>
 
+            {participants.length > 0 && (
+              <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setStudentCategoryFilter('all')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                      studentCategoryFilter === 'all'
+                        ? 'bg-[#102380] text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Semua ({participants.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudentCategoryFilter('ikhwan')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                      studentCategoryFilter === 'ikhwan'
+                        ? 'bg-[#00A1E9] text-white'
+                        : 'text-slate-600 hover:text-sky-700'
+                    }`}
+                  >
+                    Ikhwan ({ikhwanCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudentCategoryFilter('akhwat')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                      studentCategoryFilter === 'akhwat'
+                        ? 'bg-rose-500 text-white'
+                        : 'text-slate-600 hover:text-rose-700'
+                    }`}
+                  >
+                    Akhwat ({akhwatCount})
+                  </button>
+                </div>
+
+                {classSummaries.length > 1 && (
+                  <select
+                    value={studentClassFilter}
+                    onChange={(e) => setStudentClassFilter(e.target.value)}
+                    className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
+                  >
+                    <option value="all">Semua Kelas</option>
+                    {classSummaries.map((c) => (
+                      <option key={c.rawGroup || '__empty'} value={c.rawGroup}>
+                        {c.label} ({c.total})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
             {participants.length === 0 ? (
               <div className="p-10 text-center space-y-4">
                 <p className="text-sm text-slate-600">
@@ -430,6 +723,7 @@ export function AdminPage({
                     <tr>
                       <th className="py-3 px-4 w-12">No</th>
                       <th className="py-3 px-4">Nama Siswa</th>
+                      <th className="py-3 px-4">Kategori</th>
                       <th className="py-3 px-4">Kelas</th>
                       <th className="py-3 px-4">Kode QR</th>
                       <th className="py-3 px-4">Status</th>
@@ -437,12 +731,49 @@ export function AdminPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {participants.map((p, idx) => (
+                    {filteredParticipants.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 px-4 text-center text-xs text-slate-500">
+                          Tidak ada siswa pada filter kategori/kelas ini.
+                        </td>
+                      </tr>
+                    ) : (
+                    filteredParticipants.map((p, idx) => {
+                      const gender = detectParticipantGender(p);
+                      return (
                       <tr key={p.id} className="hover:bg-slate-50/70">
                         <td className="py-2.5 px-4 font-mono text-xs text-slate-500 tabular-nums">
                           {idx + 1}
                         </td>
                         <td className="py-2.5 px-4 font-semibold text-slate-900">{p.name}</td>
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <div className="inline-flex rounded-md border border-slate-200 overflow-hidden text-[11px] font-semibold">
+                            <button
+                              type="button"
+                              disabled={busyId === p.id}
+                              onClick={() => void handleQuickSetCategory(p, 'IKHWAN')}
+                              className={`px-2 py-0.5 transition-colors ${
+                                gender === 'ikhwan'
+                                  ? 'bg-[#00A1E9] text-white'
+                                  : 'bg-white text-slate-500 hover:bg-sky-50 hover:text-sky-700'
+                              }`}
+                            >
+                              Ikhwan
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === p.id}
+                              onClick={() => void handleQuickSetCategory(p, 'AKHWAT')}
+                              className={`px-2 py-0.5 border-l border-slate-200 transition-colors ${
+                                gender === 'akhwat'
+                                  ? 'bg-rose-500 text-white'
+                                  : 'bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-700'
+                              }`}
+                            >
+                              Akhwat
+                            </button>
+                          </div>
+                        </td>
                         <td className="py-2.5 px-4 text-xs text-slate-700">{p.group || '—'}</td>
                         <td className="py-2.5 px-4 font-mono text-xs text-slate-600">{p.code}</td>
                         <td className="py-2.5 px-4">
@@ -506,11 +837,13 @@ export function AdminPage({
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    }))}
                   </tbody>
                 </table>
               </div>
             )}
+            </div>
           </div>
         )
       )}
@@ -682,6 +1015,33 @@ export function AdminPage({
                 placeholder="Kelas (mis. IX-A)"
                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
               />
+              <div>
+                <p className="text-xs font-medium text-slate-600 mb-1.5">Kategori Peserta</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStCategory('IKHWAN')}
+                    className={`py-2 text-xs font-bold rounded-lg border transition-colors ${
+                      stCategory === 'IKHWAN'
+                        ? 'bg-[#00A1E9] text-white border-[#00A1E9]'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-sky-50'
+                    }`}
+                  >
+                    Ikhwan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStCategory('AKHWAT')}
+                    className={`py-2 text-xs font-bold rounded-lg border transition-colors ${
+                      stCategory === 'AKHWAT'
+                        ? 'bg-rose-500 text-white border-rose-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'
+                    }`}
+                  >
+                    Akhwat
+                  </button>
+                </div>
+              </div>
               <input
                 maxLength={VALIDATION_LIMITS.codeMax}
                 value={stCode}

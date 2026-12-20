@@ -489,3 +489,20 @@ export async function resetEventAttendance(eventId: string): Promise<void> {
 
   if (error) throw new Error(error.message);
 }
+
+export async function bulkUpdateClassCategory(
+  eventId: string,
+  groupName: string,
+  roleLabel: 'IKHWAN' | 'AKHWAT'
+): Promise<void> {
+  const { error } = await supabase
+    .from('participants')
+    .update({
+      role_label: roleLabel,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('event_id', eventId)
+    .eq('group_name', groupName);
+
+  if (error) throw new Error(error.message);
+}

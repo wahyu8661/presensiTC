@@ -8,7 +8,7 @@ import {
   Settings2,
   Users,
 } from 'lucide-react';
-import type { AttendanceEvent, Participant } from '../types/attendance';
+import { detectParticipantGender, type AttendanceEvent, type Participant } from '../types/attendance';
 import { exportAttendanceToExcel } from '../utils/excel';
 
 interface LaporanPageProps {
@@ -34,6 +34,7 @@ export function LaporanPage({
 }: LaporanPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'ikhwan' | 'akhwat'>('all');
   const [viewMode, setViewMode] = useState<'split' | 'all' | 'present' | 'absent'>('split');
   const [announcement, setAnnouncement] = useState<Participant | null>(null);
 
@@ -116,6 +117,26 @@ export function LaporanPage({
     const present = participants.filter((p) => p.status === 'present');
     const absent = participants.filter((p) => p.status === 'absent');
     const pct = total > 0 ? Math.round((present.length / total) * 100) : 0;
+
+    let ikhwanTotal = 0;
+    let ikhwanPresent = 0;
+    let akhwatTotal = 0;
+    let akhwatPresent = 0;
+    let unknownTotal = 0;
+
+    participants.forEach((p) => {
+      const gender = detectParticipantGender(p);
+      if (gender === 'ikhwan') {
+        ikhwanTotal += 1;
+        if (p.status === 'present') ikhwanPresent += 1;
+      } else if (gender === 'akhwat') {
+        akhwatTotal += 1;
+        if (p.status === 'present') akhwatPresent += 1;
+      } else {
+        unknownTotal += 1;
+      }
+    });
+
     return {
       total,
       presentList: [...present].sort((a, b) => {
@@ -127,6 +148,15 @@ export function LaporanPage({
       presentCount: present.length,
       absentCount: absent.length,
       pct,
+      ikhwanTotal,
+      ikhwanPresent,
+      ikhwanAbsent: ikhwanTotal - ikhwanPresent,
+      ikhwanPct: ikhwanTotal > 0 ? Math.round((ikhwanPresent / ikhwanTotal) * 100) : 0,
+      akhwatTotal,
+      akhwatPresent,
+      akhwatAbsent: akhwatTotal - akhwatPresent,
+      akhwatPct: akhwatTotal > 0 ? Math.round((akhwatPresent / akhwatTotal) * 100) : 0,
+      unknownTotal,
     };
   }, [participants]);
 
@@ -140,6 +170,7 @@ export function LaporanPage({
 
   const matchesFilter = (p: Participant) => {
     if (groupFilter !== 'all' && p.group !== groupFilter) return false;
+    if (genderFilter !== 'all' && detectParticipantGender(p) !== genderFilter) return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -151,17 +182,17 @@ export function LaporanPage({
 
   const filteredPresent = useMemo(
     () => stats.presentList.filter(matchesFilter),
-    [stats.presentList, searchQuery, groupFilter]
+    [stats.presentList, searchQuery, groupFilter, genderFilter]
   );
 
   const filteredAbsent = useMemo(
     () => stats.absentList.filter(matchesFilter),
-    [stats.absentList, searchQuery, groupFilter]
+    [stats.absentList, searchQuery, groupFilter, genderFilter]
   );
 
   const filteredAll = useMemo(
     () => participants.filter(matchesFilter),
-    [participants, searchQuery, groupFilter]
+    [participants, searchQuery, groupFilter, genderFilter]
   );
 
   const formatTime = (p: Participant) => {
@@ -350,6 +381,79 @@ export function LaporanPage({
             </div>
           </div>
 
+          {/* Dedicated Ikhwan & Akhwat Breakdown (Separate from Overall Total) */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-5 flex items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#102380] uppercase tracking-wide">
+                      Ikhwan Sudah Hadir
+                    </p>
+                    <span className="font-mono text-xs font-semibold text-sky-800 tabular-nums">
+                      {stats.ikhwanPct}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5">
+                    <p className="font-mono text-3xl font-semibold text-[#102380] tabular-nums">
+                      {stats.ikhwanPresent}
+                    </p>
+                    <span className="text-xs font-medium text-slate-600 tabular-nums">
+                      / {stats.ikhwanTotal} ikhwan · {stats.ikhwanAbsent} belum hadir
+                    </span>
+                  </div>
+                  <div className="h-2 bg-sky-100 rounded-full overflow-hidden mt-3">
+                    <div
+                      className="h-full bg-[#00A1E9] transition-all duration-300"
+                      style={{ width: `${stats.ikhwanPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-5 flex items-center justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-rose-900 uppercase tracking-wide">
+                      Akhwat Sudah Hadir
+                    </p>
+                    <span className="font-mono text-xs font-semibold text-rose-800 tabular-nums">
+                      {stats.akhwatPct}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5">
+                    <p className="font-mono text-3xl font-semibold text-rose-700 tabular-nums">
+                      {stats.akhwatPresent}
+                    </p>
+                    <span className="text-xs font-medium text-slate-600 tabular-nums">
+                      / {stats.akhwatTotal} akhwat · {stats.akhwatAbsent} belum hadir
+                    </span>
+                  </div>
+                  <div className="h-2 bg-rose-100 rounded-full overflow-hidden mt-3">
+                    <div
+                      className="h-full bg-rose-500 transition-all duration-300"
+                      style={{ width: `${stats.akhwatPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {stats.unknownTotal > 0 && (
+              <p className="text-[11px] text-slate-500 px-1">
+                {stats.unknownTotal} peserta belum ditandai Ikhwan/Akhwat. Anda dapat mengaturnya langsung di halaman{' '}
+                <button
+                  type="button"
+                  onClick={onGoAdmin}
+                  className="font-semibold text-[#102380] hover:underline"
+                >
+                  Admin
+                </button>{' '}
+                atau melalui kolom <strong>Kategori</strong> saat impor Excel.
+              </p>
+            )}
+          </div>
+
           {/* Filter Bar */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit overflow-x-auto max-w-full">
@@ -400,6 +504,17 @@ export function LaporanPage({
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <select
+                value={genderFilter}
+                onChange={(e) => setGenderFilter(e.target.value as 'all' | 'ikhwan' | 'akhwat')}
+                aria-label="Filter kategori Ikhwan atau Akhwat"
+                className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#102380]/20"
+              >
+                <option value="all">Ikhwan & Akhwat</option>
+                <option value="ikhwan">Ikhwan ({stats.ikhwanTotal})</option>
+                <option value="akhwat">Akhwat ({stats.akhwatTotal})</option>
+              </select>
+
               {groups.length > 0 && (
                 <select
                   value={groupFilter}

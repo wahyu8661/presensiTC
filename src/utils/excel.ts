@@ -1,5 +1,10 @@
 import * as XLSX from 'xlsx';
-import type { AttendanceEvent, Participant } from '../types/attendance';
+import {
+  detectParticipantGender,
+  normalizeGenderRoleLabel,
+  type AttendanceEvent,
+  type Participant,
+} from '../types/attendance';
 import type { AddParticipantInput } from '../services/supabaseService';
 
 function formatTimestampID(p: Participant): string {
@@ -26,11 +31,15 @@ function formatMethodID(method: Participant['checkedInMethod']): string {
 }
 
 function participantRow(p: Participant, idx: number) {
+  const gender = detectParticipantGender(p);
+  const categoryLabel =
+    gender === 'ikhwan' ? 'Ikhwan' : gender === 'akhwat' ? 'Akhwat' : '-';
   return {
     'No': idx + 1,
     'No. Urut': p.orderNumber,
     'Kode QR': p.code,
     'Nama Peserta': p.name,
+    'Kategori': categoryLabel,
     'Kelas / Unit': p.group || '-',
     'Peran': p.roleLabel || 'PESERTA',
     'Status': p.status === 'present' ? 'Hadir' : 'Belum Hadir',
@@ -46,6 +55,7 @@ function buildColumnWidths() {
     { wch: 10 },
     { wch: 18 },
     { wch: 30 },
+    { wch: 12 },
     { wch: 18 },
     { wch: 12 },
     { wch: 14 },
@@ -72,6 +82,11 @@ export function exportAttendanceToExcel(
     minute: '2-digit',
   });
 
+  const ikhwanList = participants.filter((p) => detectParticipantGender(p) === 'ikhwan');
+  const akhwatList = participants.filter((p) => detectParticipantGender(p) === 'akhwat');
+  const ikhwanPresent = ikhwanList.filter((p) => p.status === 'present').length;
+  const akhwatPresent = akhwatList.filter((p) => p.status === 'present').length;
+
   const summaryRows = [
     ['LAPORAN KEHADIRAN ACARA', ''],
     ['', ''],
@@ -87,6 +102,10 @@ export function exportAttendanceToExcel(
     ['Sudah Hadir', presentList.length],
     ['Belum Hadir', absentList.length],
     ['Persentase Kehadiran', `${pct}%`],
+    ['', ''],
+    ['RINCIAN IKHWAN & AKHWAT', ''],
+    ['Ikhwan Sudah Hadir', `${ikhwanPresent} / ${ikhwanList.length}`],
+    ['Akhwat Sudah Hadir', `${akhwatPresent} / ${akhwatList.length}`],
   ];
 
   const wb = XLSX.utils.book_new();
@@ -134,21 +153,21 @@ export function downloadParticipantTemplate(): void {
     {
       'Nama': 'Ahmad Rizky Pratama',
       'Kelas': 'IX-A',
-      'Peran': 'SISWA',
-      'Kode QR': 'SMP-001',
+      'Kategori': 'IKHWAN',
+      'Kode QR': 'ATQ-001',
       'Catatan': '',
     },
     {
       'Nama': 'Siti Aisyah Rahmawati',
       'Kelas': 'IX-A',
-      'Peran': 'SISWA',
-      'Kode QR': 'SMP-002',
+      'Kategori': 'AKHWAT',
+      'Kode QR': 'ATQ-002',
       'Catatan': '',
     },
     {
       'Nama': 'Budi Santoso',
       'Kelas': 'IX-B',
-      'Peran': 'PANITIA',
+      'Kategori': 'IKHWAN',
       'Kode QR': '',
       'Catatan': 'Kosongkan Kode QR untuk otomatis dibuat',
     },
@@ -204,7 +223,21 @@ export async function parseParticipantsFile(file: File): Promise<AddParticipantI
       'class',
       'instansi',
     ]);
-    const roleLabel = pickField(row, ['peran', 'role', 'jabatan', 'status peserta']) || 'SISWA';
+    const rawRole = pickField(row, [
+      'kategori',
+      'ikhwan/akhwat',
+      'ikhwan / akhwat',
+      'jenis kelamin',
+      'kelamin',
+      'gender',
+      'jk',
+      'l/p',
+      'peran',
+      'role',
+      'jabatan',
+      'status peserta',
+    ]);
+    const roleLabel = normalizeGenderRoleLabel(rawRole);
     const code = pickField(row, ['kode', 'kode qr', 'qr', 'code', 'nis', 'nisn', 'id']);
     const note = pickField(row, ['catatan', 'keterangan', 'note']);
 
@@ -234,7 +267,7 @@ export function parseParticipantsText(text: string): AddParticipantInput[] {
       continue;
     }
     const group = (parts[1] || '').trim();
-    const roleLabel = (parts[2] || '').trim() || 'SISWA';
+    const roleLabel = normalizeGenderRoleLabel((parts[2] || '').trim());
     const code = (parts[3] || '').trim();
 
     results.push({ name, group, roleLabel, code, note: '' });

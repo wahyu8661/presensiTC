@@ -2,6 +2,7 @@
 
 export type EventStatus = 'active' | 'archived';
 export type AttendanceStatus = 'present' | 'absent';
+export type ParticipantGender = 'ikhwan' | 'akhwat' | 'unknown';
 export type CheckInMethod = 'qr' | 'manual' | 'none';
 export type CardTemplate = 'classic' | 'minimal' | 'formal' | 'geometric';
 export type CardOrientation = 'portrait' | 'landscape';
@@ -136,15 +137,49 @@ export interface DemoStudentSeed {
 
 // 8 sample Indonesian students for explicit one-click demo seeding (<= 10 docs)
 export const DEMO_STUDENTS: DemoStudentSeed[] = [
-  { name: 'Ahmad Rizky Pratama', group: 'IX-A', roleLabel: 'SISWA', codeSuffix: '001' },
-  { name: 'Siti Aisyah Rahmawati', group: 'IX-A', roleLabel: 'SISWA', codeSuffix: '002' },
-  { name: 'Budi Santoso', group: 'IX-B', roleLabel: 'SISWA', codeSuffix: '003' },
-  { name: 'Nabila Putri Maharani', group: 'IX-B', roleLabel: 'SISWA', codeSuffix: '004' },
-  { name: 'Dimas Aditya Saputra', group: 'VIII-A', roleLabel: 'SISWA', codeSuffix: '005' },
-  { name: 'Citra Lestari Handayani', group: 'VIII-A', roleLabel: 'SISWA', codeSuffix: '006' },
-  { name: 'Fajar Hidayatullah', group: 'VIII-C', roleLabel: 'PESERTA', codeSuffix: '007' },
-  { name: 'Dewi Kusuma Wardhani', group: 'Panitia OSIS', roleLabel: 'PANITIA', codeSuffix: '008' },
+  { name: 'Ahmad Rizky Pratama', group: 'IX-A', roleLabel: 'IKHWAN', codeSuffix: '001' },
+  { name: 'Siti Aisyah Rahmawati', group: 'IX-A', roleLabel: 'AKHWAT', codeSuffix: '002' },
+  { name: 'Budi Santoso', group: 'IX-B', roleLabel: 'IKHWAN', codeSuffix: '003' },
+  { name: 'Nabila Putri Maharani', group: 'IX-B', roleLabel: 'AKHWAT', codeSuffix: '004' },
+  { name: 'Dimas Aditya Saputra', group: 'VIII-A', roleLabel: 'IKHWAN', codeSuffix: '005' },
+  { name: 'Citra Lestari Handayani', group: 'VIII-A', roleLabel: 'AKHWAT', codeSuffix: '006' },
+  { name: 'Fajar Hidayatullah', group: 'VIII-C', roleLabel: 'IKHWAN', codeSuffix: '007' },
+  { name: 'Dewi Kusuma Wardhani', group: 'Panitia OSIS', roleLabel: 'AKHWAT', codeSuffix: '008' },
 ];
+
+const IKHWAN_TOKENS = ['ikhwan', 'laki-laki', 'laki laki', 'laki', 'putra', 'pria', 'male', 'cowok', 'l', 'm', 'ik'];
+const AKHWAT_TOKENS = ['akhwat', 'perempuan', 'wanita', 'putri', 'female', 'cewek', 'p', 'f', 'ak', 'w'];
+
+export function normalizeGenderRoleLabel(raw: string): string {
+  const cleaned = raw.trim();
+  const lower = cleaned.toLowerCase();
+  if (!lower) return 'SISWA';
+  if (IKHWAN_TOKENS.includes(lower) || /\b(ikhwan|laki[- ]?laki|putra|pria)\b/.test(lower)) {
+    return 'IKHWAN';
+  }
+  if (AKHWAT_TOKENS.includes(lower) || /\b(akhwat|perempuan|putri|wanita)\b/.test(lower)) {
+    return 'AKHWAT';
+  }
+  return cleaned.toUpperCase().slice(0, VALIDATION_LIMITS.roleLabelMax);
+}
+
+export function detectParticipantGender(
+  p: Pick<Participant, 'roleLabel' | 'group' | 'note'>
+): ParticipantGender {
+  const role = (p.roleLabel || '').trim().toLowerCase();
+  if (IKHWAN_TOKENS.includes(role) || /\b(ikhwan|laki[- ]?laki|putra|pria)\b/.test(role)) {
+    return 'ikhwan';
+  }
+  if (AKHWAT_TOKENS.includes(role) || /\b(akhwat|perempuan|putri|wanita)\b/.test(role)) {
+    return 'akhwat';
+  }
+
+  const fallback = `${p.group || ''} ${p.note || ''}`.toLowerCase();
+  if (/\b(ikhwan|laki[- ]?laki|putra|pria)\b/.test(fallback)) return 'ikhwan';
+  if (/\b(akhwat|perempuan|putri|wanita)\b/.test(fallback)) return 'akhwat';
+
+  return 'unknown';
+}
 
 export function formatTodayISO(): string {
   const now = new Date();

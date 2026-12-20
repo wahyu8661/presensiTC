@@ -63,6 +63,7 @@ export function CardMergeStudio({
   // Quick database student add/import
   const [newName, setNewName] = useState('');
   const [newGroup, setNewGroup] = useState('');
+  const [newCategory, setNewCategory] = useState<'IKHWAN' | 'AKHWAT'>('IKHWAN');
   const [newCode, setNewCode] = useState('');
   const [adding, setAdding] = useState(false);
   const [pasteText, setPasteText] = useState('');
@@ -334,7 +335,7 @@ export function CardMergeStudio({
           name: newName.trim(),
           group: newGroup.trim() || 'Umum',
           code,
-          roleLabel: 'SISWA',
+          roleLabel: newCategory,
         },
         participants.length + 1
       );
@@ -1298,39 +1299,53 @@ export function CardMergeStudio({
               </div>
             )}
 
-            <form onSubmit={handleAddManualStudent} className="grid grid-cols-12 gap-2">
-              <input
-                type="text"
-                disabled={!activeEvent}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nama siswa"
-                className="col-span-5 px-2.5 py-2 text-xs border border-slate-300 rounded-lg disabled:bg-slate-50"
-              />
-              <input
-                type="text"
-                disabled={!activeEvent}
-                value={newGroup}
-                onChange={(e) => setNewGroup(e.target.value)}
-                placeholder="Kelas"
-                className="col-span-3 px-2.5 py-2 text-xs border border-slate-300 rounded-lg disabled:bg-slate-50"
-              />
-              <input
-                type="text"
-                disabled={!activeEvent}
-                value={newCode}
-                onChange={(e) => setNewCode(e.target.value)}
-                placeholder="ID (auto)"
-                className="col-span-3 px-2.5 py-2 text-xs font-mono border border-slate-300 rounded-lg disabled:bg-slate-50"
-              />
-              <button
-                type="submit"
-                disabled={!activeEvent || adding}
-                className="col-span-1 flex items-center justify-center bg-[#102380] hover:bg-[#0B1A63] disabled:opacity-40 text-white rounded-lg"
-                title="Tambah siswa ke database"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
+            <form onSubmit={handleAddManualStudent} className="space-y-2">
+              <div className="grid grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  disabled={!activeEvent}
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Nama siswa"
+                  className="col-span-6 px-2.5 py-2 text-xs border border-slate-300 rounded-lg disabled:bg-slate-50"
+                />
+                <input
+                  type="text"
+                  disabled={!activeEvent}
+                  value={newGroup}
+                  onChange={(e) => setNewGroup(e.target.value)}
+                  placeholder="Kelas"
+                  className="col-span-3 px-2.5 py-2 text-xs border border-slate-300 rounded-lg disabled:bg-slate-50"
+                />
+                <select
+                  disabled={!activeEvent}
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as 'IKHWAN' | 'AKHWAT')}
+                  className="col-span-3 px-2 py-2 text-xs border border-slate-300 rounded-lg bg-white disabled:bg-slate-50"
+                >
+                  <option value="IKHWAN">Ikhwan</option>
+                  <option value="AKHWAT">Akhwat</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  disabled={!activeEvent}
+                  value={newCode}
+                  onChange={(e) => setNewCode(e.target.value)}
+                  placeholder="ID QR (kosongkan untuk otomatis)"
+                  className="col-span-9 px-2.5 py-2 text-xs font-mono border border-slate-300 rounded-lg disabled:bg-slate-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!activeEvent || adding}
+                  className="col-span-3 inline-flex items-center justify-center gap-1 bg-[#102380] hover:bg-[#0B1A63] disabled:opacity-40 text-white text-xs font-semibold rounded-lg"
+                  title="Tambah siswa ke database"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Tambah
+                </button>
+              </div>
             </form>
 
             <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
