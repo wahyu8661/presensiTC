@@ -15,6 +15,14 @@ export interface TextElementLayout {
   bold: boolean;
   align: 'left' | 'center' | 'right';
   prefix: string;
+  strokeEnabled?: boolean;
+  strokeColor?: string;
+  strokeWidth?: number; // outer stroke thickness in px (1..12)
+  shadowEnabled?: boolean;
+  shadowColor?: string;
+  shadowBlur?: number; // shadow blur in px (0..24)
+  shadowOffsetX?: number; // horizontal offset in px (-16..16)
+  shadowOffsetY?: number; // vertical offset in px (-16..16)
 }
 
 export interface BarcodeElementLayout {
@@ -74,6 +82,14 @@ export function createDefaultMailMergeLayout(
         bold: true,
         align: 'center',
         prefix: '',
+        strokeEnabled: false,
+        strokeColor: '#FFFFFF',
+        strokeWidth: 4,
+        shadowEnabled: false,
+        shadowColor: '#000000',
+        shadowBlur: 8,
+        shadowOffsetX: 0,
+        shadowOffsetY: 3,
       },
       group: {
         visible: true,
@@ -84,6 +100,14 @@ export function createDefaultMailMergeLayout(
         bold: true,
         align: 'center',
         prefix: 'Kelas ',
+        strokeEnabled: false,
+        strokeColor: '#FFFFFF',
+        strokeWidth: 3,
+        shadowEnabled: false,
+        shadowColor: '#000000',
+        shadowBlur: 6,
+        shadowOffsetX: 0,
+        shadowOffsetY: 2,
       },
       barcode: {
         visible: true,
@@ -117,6 +141,14 @@ export function createDefaultMailMergeLayout(
       bold: true,
       align: 'center',
       prefix: '',
+      strokeEnabled: false,
+      strokeColor: '#FFFFFF',
+      strokeWidth: 4,
+      shadowEnabled: false,
+      shadowColor: '#000000',
+      shadowBlur: 8,
+      shadowOffsetX: 0,
+      shadowOffsetY: 3,
     },
     group: {
       visible: true,
@@ -127,6 +159,14 @@ export function createDefaultMailMergeLayout(
       bold: true,
       align: 'center',
       prefix: 'Kelas ',
+      strokeEnabled: false,
+      strokeColor: '#FFFFFF',
+      strokeWidth: 3,
+      shadowEnabled: false,
+      shadowColor: '#000000',
+      shadowBlur: 6,
+      shadowOffsetX: 0,
+      shadowOffsetY: 2,
     },
     barcode: {
       visible: true,
@@ -322,6 +362,44 @@ function drawAttaufiqBackground(
   ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
 }
 
+function drawStyledText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  style: TextElementLayout
+) {
+  ctx.save();
+  const hasStroke = Boolean(style.strokeEnabled) && (style.strokeWidth ?? 0) > 0;
+  const hasShadow = Boolean(style.shadowEnabled);
+
+  if (hasShadow) {
+    ctx.shadowColor = style.shadowColor || 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = Math.max(0, style.shadowBlur ?? 8);
+    ctx.shadowOffsetX = style.shadowOffsetX ?? 0;
+    ctx.shadowOffsetY = style.shadowOffsetY ?? 3;
+  }
+
+  if (hasStroke) {
+    ctx.strokeStyle = style.strokeColor || '#FFFFFF';
+    ctx.lineWidth = Math.max(1, style.strokeWidth ?? 4) * 2;
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.strokeText(text, x, y, maxWidth);
+
+    // Disable shadow on fill pass so shadow is cast once cleanly behind the outline
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  ctx.fillStyle = style.color || '#102380';
+  ctx.fillText(text, x, y, maxWidth);
+  ctx.restore();
+}
+
 function drawWrappedText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -329,6 +407,7 @@ function drawWrappedText(
   y: number,
   maxWidth: number,
   lineHeight: number,
+  style: TextElementLayout,
   maxLines = 2
 ) {
   const words = text.trim().split(/\s+/);
@@ -350,7 +429,7 @@ function drawWrappedText(
   const finalLines = lines.slice(0, maxLines);
   const totalH = (finalLines.length - 1) * lineHeight;
   finalLines.forEach((ln, idx) => {
-    ctx.fillText(ln, x, y - totalH / 2 + idx * lineHeight, maxWidth);
+    drawStyledText(ctx, ln, x, y - totalH / 2 + idx * lineHeight, maxWidth, style);
   });
 }
 
@@ -471,10 +550,18 @@ export async function renderMailMergeCardCanvas(
     const ny = (layout.name.y / 100) * H;
     ctx.textAlign = layout.name.align;
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = layout.name.color || '#102380';
     ctx.font = `${layout.name.bold ? '700' : '500'} ${layout.name.fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
     const displayName = `${layout.name.prefix}${student.name}`;
-    drawWrappedText(ctx, displayName, nx, ny, W * 0.86, layout.name.fontSize * 1.2, 2);
+    drawWrappedText(
+      ctx,
+      displayName,
+      nx,
+      ny,
+      W * 0.86,
+      layout.name.fontSize * 1.2,
+      layout.name,
+      2
+    );
   }
 
   // 4. Class / Group layer
@@ -483,10 +570,9 @@ export async function renderMailMergeCardCanvas(
     const gy = (layout.group.y / 100) * H;
     ctx.textAlign = layout.group.align;
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = layout.group.color || '#A87C2C';
     ctx.font = `${layout.group.bold ? '700' : '500'} ${layout.group.fontSize}px "Plus Jakarta Sans", Arial, sans-serif`;
     const displayGroup = `${layout.group.prefix}${student.group}`;
-    ctx.fillText(displayGroup, gx, gy, W * 0.86);
+    drawStyledText(ctx, displayGroup, gx, gy, W * 0.86, layout.group);
   }
 
   return canvas;

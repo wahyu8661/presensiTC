@@ -100,6 +100,8 @@ export function CardMergeStudio({
           setLayout((prev) => ({
             ...prev,
             ...parsed,
+            name: { ...prev.name, ...parsed.name },
+            group: { ...prev.group, ...parsed.group },
             barcode: { ...prev.barcode, ...parsed.barcode, type: 'qr' },
           }));
         }
@@ -940,6 +942,291 @@ export function CardMergeStudio({
                       placeholder={activeField === 'group' ? 'Kelas ' : ''}
                       className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md"
                     />
+                  </div>
+                </div>
+
+                {/* Text Effects: Stroke & Shadow */}
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#102380]">
+                      Efek Teks (untuk background gambar)
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              strokeEnabled: false,
+                              shadowEnabled: false,
+                            },
+                          }))
+                        }
+                        className="px-2 py-0.5 text-[10px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded"
+                      >
+                        Polos
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              strokeEnabled: true,
+                              strokeColor: '#FFFFFF',
+                              strokeWidth: activeField === 'name' ? 4 : 3,
+                              shadowEnabled: true,
+                              shadowColor: '#000000',
+                              shadowBlur: 6,
+                              shadowOffsetX: 0,
+                              shadowOffsetY: 2,
+                            },
+                          }))
+                        }
+                        className="px-2 py-0.5 text-[10px] font-medium bg-[#FBF6EA] hover:bg-[#F3ECD9] text-[#102380] border border-[#E9DEC0] rounded"
+                      >
+                        Outline Putih
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              strokeEnabled: true,
+                              strokeColor: '#0F172A',
+                              strokeWidth: activeField === 'name' ? 4 : 3,
+                              shadowEnabled: true,
+                              shadowColor: '#000000',
+                              shadowBlur: 8,
+                              shadowOffsetX: 0,
+                              shadowOffsetY: 2,
+                            },
+                          }))
+                        }
+                        className="px-2 py-0.5 text-[10px] font-medium bg-[#102380]/10 hover:bg-[#102380]/20 text-[#102380] rounded"
+                      >
+                        Outline Gelap
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              strokeEnabled: false,
+                              shadowEnabled: true,
+                              shadowColor: '#000000',
+                              shadowBlur: 10,
+                              shadowOffsetX: 0,
+                              shadowOffsetY: 3,
+                            },
+                          }))
+                        }
+                        className="px-2 py-0.5 text-[10px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded"
+                      >
+                        Bayangan
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Stroke Controls */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+                    <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(layout[activeField].strokeEnabled)}
+                        onChange={(e) =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              strokeEnabled: e.target.checked,
+                              strokeColor: p[activeField].strokeColor || '#FFFFFF',
+                              strokeWidth: p[activeField].strokeWidth ?? 4,
+                            },
+                          }))
+                        }
+                        className="rounded text-[#102380]"
+                      />
+                      Stroke / Garis Tepi (Outline)
+                    </label>
+
+                    {layout[activeField].strokeEnabled && (
+                      <div className="grid grid-cols-2 gap-3 pt-0.5">
+                        <label className="space-y-1">
+                          <span className="text-slate-600">Warna Stroke</span>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <input
+                              type="color"
+                              value={layout[activeField].strokeColor || '#FFFFFF'}
+                              onChange={(e) =>
+                                setLayout((p) => ({
+                                  ...p,
+                                  [activeField]: {
+                                    ...p[activeField],
+                                    strokeColor: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-7 h-7 border-0 bg-transparent cursor-pointer"
+                            />
+                            <span className="font-mono text-[11px] text-slate-600">
+                              {(layout[activeField].strokeColor || '#FFFFFF').toUpperCase()}
+                            </span>
+                          </div>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-slate-600">
+                            <span>Ketebalan</span>
+                            <span className="font-mono">{layout[activeField].strokeWidth ?? 4}px</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={1}
+                            max={12}
+                            step={0.5}
+                            value={layout[activeField].strokeWidth ?? 4}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                [activeField]: {
+                                  ...p[activeField],
+                                  strokeWidth: Number(e.target.value),
+                                },
+                              }))
+                            }
+                            className="w-full accent-[#102380]"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Shadow Controls */}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+                    <label className="flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(layout[activeField].shadowEnabled)}
+                        onChange={(e) =>
+                          setLayout((p) => ({
+                            ...p,
+                            [activeField]: {
+                              ...p[activeField],
+                              shadowEnabled: e.target.checked,
+                              shadowColor: p[activeField].shadowColor || '#000000',
+                              shadowBlur: p[activeField].shadowBlur ?? 8,
+                              shadowOffsetX: p[activeField].shadowOffsetX ?? 0,
+                              shadowOffsetY: p[activeField].shadowOffsetY ?? 3,
+                            },
+                          }))
+                        }
+                        className="rounded text-[#102380]"
+                      />
+                      Bayangan Teks (Shadow)
+                    </label>
+
+                    {layout[activeField].shadowEnabled && (
+                      <div className="grid grid-cols-2 gap-3 pt-0.5">
+                        <label className="space-y-1">
+                          <span className="text-slate-600">Warna Bayangan</span>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <input
+                              type="color"
+                              value={layout[activeField].shadowColor || '#000000'}
+                              onChange={(e) =>
+                                setLayout((p) => ({
+                                  ...p,
+                                  [activeField]: {
+                                    ...p[activeField],
+                                    shadowColor: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-7 h-7 border-0 bg-transparent cursor-pointer"
+                            />
+                            <span className="font-mono text-[11px] text-slate-600">
+                              {(layout[activeField].shadowColor || '#000000').toUpperCase()}
+                            </span>
+                          </div>
+                        </label>
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-slate-600">
+                            <span>Blur</span>
+                            <span className="font-mono">{layout[activeField].shadowBlur ?? 8}px</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={0}
+                            max={24}
+                            step={1}
+                            value={layout[activeField].shadowBlur ?? 8}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                [activeField]: {
+                                  ...p[activeField],
+                                  shadowBlur: Number(e.target.value),
+                                },
+                              }))
+                            }
+                            className="w-full accent-[#102380]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-slate-600">
+                            <span>Geser X</span>
+                            <span className="font-mono">{layout[activeField].shadowOffsetX ?? 0}px</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={-12}
+                            max={12}
+                            step={1}
+                            value={layout[activeField].shadowOffsetX ?? 0}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                [activeField]: {
+                                  ...p[activeField],
+                                  shadowOffsetX: Number(e.target.value),
+                                },
+                              }))
+                            }
+                            className="w-full accent-[#102380]"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-slate-600">
+                            <span>Geser Y</span>
+                            <span className="font-mono">{layout[activeField].shadowOffsetY ?? 3}px</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={-12}
+                            max={12}
+                            step={1}
+                            value={layout[activeField].shadowOffsetY ?? 3}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                [activeField]: {
+                                  ...p[activeField],
+                                  shadowOffsetY: Number(e.target.value),
+                                },
+                              }))
+                            }
+                            className="w-full accent-[#102380]"
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
