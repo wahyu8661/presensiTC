@@ -65,6 +65,7 @@ function PresensiAttaufiqApp() {
     }
   });
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [loadedParticipantsEventId, setLoadedParticipantsEventId] = useState<string | null>(null);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -83,6 +84,7 @@ function PresensiAttaufiqApp() {
   const loadParticipants = useCallback(async (eventId: string | null) => {
     if (!eventId) {
       setParticipants([]);
+      setLoadedParticipantsEventId(null);
       return;
     }
     try {
@@ -93,6 +95,7 @@ function PresensiAttaufiqApp() {
         return;
       }
       setParticipants(result.participants);
+      setLoadedParticipantsEventId(eventId);
       setConnectionError(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -265,6 +268,7 @@ function PresensiAttaufiqApp() {
             events={events}
             activeEvent={activeEvent}
             participants={participants}
+            participantsReady={Boolean(activeId) && loadedParticipantsEventId === activeId}
             loading={eventsLoading && !activeEvent}
             onSelectEvent={handleSelectEvent}
             onGoScan={() => setActiveTab('scan')}

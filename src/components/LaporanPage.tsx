@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -15,6 +15,7 @@ interface LaporanPageProps {
   events: AttendanceEvent[];
   activeEvent: AttendanceEvent | null;
   participants: Participant[];
+  participantsReady: boolean;
   loading: boolean;
   onSelectEvent: (eventId: string) => void;
   onGoScan: () => void;
@@ -25,6 +26,7 @@ export function LaporanPage({
   events,
   activeEvent,
   participants,
+  participantsReady,
   loading,
   onSelectEvent,
   onGoScan,
@@ -33,6 +35,81 @@ export function LaporanPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [viewMode, setViewMode] = useState<'split' | 'all' | 'present' | 'absent'>('split');
+  const [announcement, setAnnouncement] = useState<Participant | null>(null);
+
+  const trackedEventIdRef = useRef<string | null>(null);
+  const initializedEventRef = useRef<string | null>(null);
+  const seenPresentIdsRef = useRef<Set<string>>(new Set());
+  const queueRef = useRef<Participant[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  const showNextAnnouncement = () => {
+    if (timerRef.current !== null) return;
+    const next = queueRef.current.shift();
+    if (!next) {
+      setAnnouncement(null);
+      return;
+    }
+    setAnnouncement(next);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      showNextAnnouncement();
+    }, 2000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const eventId = activeEvent?.id ?? null;
+
+    // Reset tracking when switching to a different event
+    if (trackedEventIdRef.current !== eventId) {
+      trackedEventIdRef.current = eventId;
+      initializedEventRef.current = null;
+      seenPresentIdsRef.current = new Set();
+      queueRef.current = [];
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setAnnouncement(null);
+    }
+
+    if (!eventId || loading || !participantsReady) return;
+
+    const currentPresent = participants.filter((p) => p.status === 'present');
+    const currentPresentIds = new Set(currentPresent.map((p) => p.id));
+
+    // First snapshot for this event: record already-present students without popping banners
+    if (initializedEventRef.current !== eventId) {
+      seenPresentIdsRef.current = currentPresentIds;
+      initializedEventRef.current = eventId;
+      return;
+    }
+
+    const newlyCheckedIn = currentPresent
+      .filter((p) => !seenPresentIdsRef.current.has(p.id))
+      .sort((a, b) => {
+        const at = a.checkedInAt ? new Date(a.checkedInAt).getTime() : 0;
+        const bt = b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0;
+        return at - bt;
+      });
+
+    // Keep seen set in sync (so students reset to absent can announce again if re-scanned)
+    seenPresentIdsRef.current = currentPresentIds;
+
+    if (newlyCheckedIn.length > 0) {
+      queueRef.current.push(...newlyCheckedIn);
+      showNextAnnouncement();
+    }
+  }, [activeEvent?.id, participants, loading, participantsReady]);
 
   const stats = useMemo(() => {
     const total = participants.length;
@@ -116,6 +193,34 @@ export function LaporanPage({
 
   return (
     <div className="space-y-6">
+      {/* Live 2-Second HADIR Check-in Overlay */}
+      {announcement && (
+        <div
+          role="status"
+          aria-live="assertive"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1A63]/45 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-2xl rounded-3xl bg-[#102380] border-4 border-[#FDD000] px-8 py-10 sm:px-12 sm:py-12 text-center shadow-2xl">
+            <div className="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto mb-5 shadow-lg">
+              <CheckCircle2 className="w-12 h-12" />
+            </div>
+            <p className="inline-block px-6 py-1.5 rounded-lg bg-[#FDD000] text-[#102380] font-display text-lg sm:text-2xl font-extrabold tracking-widest uppercase mb-4">
+              HADIR
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-extrabold text-white leading-tight break-words">
+              {announcement.name}
+            </h2>
+            {(announcement.group || announcement.code) && (
+              <p className="mt-4 text-base sm:text-lg font-medium text-[#FBF6EA]/90">
+                {announcement.group ? `Kelas ${announcement.group}` : ''}
+                {announcement.group && announcement.code ? ' · ' : ''}
+                <span className="font-mono">{announcement.code}</span>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Attaufiq Navy & Gold Hero Banner */}
       <section className="relative overflow-hidden rounded-2xl bg-[#102380] text-white p-6 sm:p-8 border border-[#0B1A63]">
         <svg
